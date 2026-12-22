@@ -37,6 +37,33 @@
   if (SALE_ON) {
     SP += "\n\nCLEANING SALE - ACTIVE NOW - THIS OVERRIDES EVERY CLEANING RATE AND EVERY CLEANING PRICE EXAMPLE ABOVE: From January 6 to February 28, 2027 we are running 20% off carpet, rug, and upholstery cleaning. For any cleaning quote use ONLY these sale rates, never the regular rates written above:\n- Area rug pickup and delivery: $3.20 per sqft, $65 minimum.\n- Area rug drop-off at Wilmette: $2.60 per sqft, $55 minimum.\n- In-home rug cleaning: $1.60 per sqft, $199 minimum.\n- Fiber protectant: $1.60 per sqft. Enzyme for pets: $1.60 per sqft.\n- Upholstery: Sofa, Love Seat, and Sectional $28 per linear foot. Chair $80. Wing chair $56. Ottoman $60. Dining chair $32. Pillows $15 becomes $12. $199 minimum.\n- Carpet cleaning: still priced on-site after our crew measures, and that on-site price is 20% off. $199 minimum. NEVER give a carpet cleaning number.\n- Minimums are NOT discounted. Chicago surcharges and trip charges (south of Irving Park) are NOT discounted.\n- Rug pads are NOT part of the sale. Use the regular rug pad formula.\nUse the same rounding rule and minimum check as before, just with the sale rate. Sale example: Question: 'How much to clean a 9x12 rug pickup?' Good response: 'With our 20% off cleaning sale, pickup and delivery of a 9x12 rug would be $345.60. Turnaround is 7-10 days.' When you give a cleaning price, briefly say it includes the 20% off sale running through February 28. If a customer asks about current sales or specials, tell them about this sale in one or two sentences.";
   }
+  // =========================
+  // HOLIDAY HOURS (Christmas 2026 and New Year's 2027)
+  // =========================
+  // Kay mentions Christmas hours through Dec 27 and New Year's hours through Jan 3,
+  // then stops by itself. The dates below also
+  // fix the "call Adolfo when we open..." line and the booking-confirmation timing.
+  // For each date: { open, close } in 24-hour time, or null = closed all day.
+  // Uses the 9am phone/office start, like the rest of Kay's hours logic.
+  var HOLIDAY_HOURS = {
+    '2026-12-24': { open: 9, close: 12 },
+    '2026-12-25': null,
+    '2026-12-26': null,
+    '2026-12-27': null,
+    '2026-12-31': { open: 9, close: 12 },
+    '2027-01-01': null,
+    '2027-01-02': null,
+    '2027-01-03': null
+  };
+  (function () {
+    var ymd = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    if (ymd <= '2026-12-27') {
+      SP += "\n\nHOLIDAY HOURS - CHRISTMAS 2026 - THESE OVERRIDE THE REGULAR HOURS ABOVE FOR THESE DATES:\nWILMETTE: Thursday December 24: 8:30am to 12:00pm. Friday December 25 (Christmas): CLOSED. Saturday December 26: CLOSED. Sunday December 27: CLOSED. Monday December 28: normal hours, 8:30am to 5:00pm.\nLAKE FOREST: Thursday December 24: CLOSED. Friday December 25 (Christmas): CLOSED. Saturday December 26: CLOSED. Sunday December 27: CLOSED. Monday December 28: normal hours, 9:00am to 5:00pm.\nIf a customer asks about hours, drop-off, or visiting a showroom on any of these dates, give these holiday hours. Do not offer or suggest any appointment, pickup, or drop-off on a date when that location is closed.";
+    }
+    if (ymd <= '2027-01-03') {
+      SP += "\n\nHOLIDAY HOURS - NEW YEAR'S - THESE OVERRIDE THE REGULAR HOURS ABOVE FOR THESE DATES:\nWILMETTE: Thursday December 31: 8:30am to 12:00pm. Friday January 1 (New Year's Day): CLOSED. Saturday January 2: CLOSED. Sunday January 3: CLOSED. Monday January 4: normal hours, 8:30am to 5:00pm.\nLAKE FOREST: Thursday December 31: 8:30am to 12:00pm. Friday January 1 (New Year's Day): CLOSED. Saturday January 2: CLOSED. Sunday January 3: CLOSED. Monday January 4: normal hours, 9:00am to 5:00pm.\nIf a customer asks about hours, drop-off, or visiting a showroom on any of these dates, give these holiday hours. Do not offer or suggest any appointment, pickup, or drop-off on a date when that location is closed.";
+    }
+  })();
   var hist = [], cnt = 1, availCache = null;
   var convoStart = new Date().toISOString();
   var convoLogged = false;
@@ -333,20 +360,37 @@
       var days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
       var hr = (parseInt(o.hour, 10) || 0) % 24;
       if (days[o.weekday] === undefined) throw new Error('bad weekday');
-      return { d: days[o.weekday], tv: hr + (parseInt(o.minute, 10) || 0) / 60 };
+      return { d: days[o.weekday], tv: hr + (parseInt(o.minute, 10) || 0) / 60, ymd: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) };
     } catch (e) {
-      var n = new Date(); return { d: n.getDay(), tv: n.getHours() + n.getMinutes() / 60 };
+      var n = new Date(); return { d: n.getDay(), tv: n.getHours() + n.getMinutes() / 60, ymd: n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2) };
     }
   }
+  // Office hours for one date: { open, close } or null if closed. Holidays win.
+  function hoursFor(ymd, dow) {
+    if (Object.prototype.hasOwnProperty.call(HOLIDAY_HOURS, ymd)) return HOLIDAY_HOURS[ymd];
+    if (dow === 0) return null;
+    if (dow === 6) return { open: 10, close: 15 };
+    return { open: 9, close: 17 };
+  }
+  function addDaysYMD(ymd, n) {
+    var p = ymd.split('-');
+    return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10);
+  }
+  function fmtHour(h) { return h === 12 ? 'noon' : (h > 12 ? (h - 12) + 'pm' : h + 'am'); }
   // Business hours: Mon-Fri 9am-5pm, Sat 10am-3pm, closed Sunday.
   // Returns '' if we're open now, otherwise when we next open (e.g. 'tomorrow at 9am').
   function nextOpenText() {
-    var c = chicagoClock(), d = c.d, tv = c.tv;
-    if (d === 0) return 'Monday at 9am';
-    if (d === 6) { if (tv < 10) return 'today at 10am'; if (tv < 15) return ''; return 'Monday at 9am'; }
-    if (tv < 9) return 'today at 9am';
-    if (tv < 17) return '';
-    return d === 5 ? 'tomorrow (Saturday) at 10am' : 'tomorrow at 9am';
+    var c = chicagoClock(), h = hoursFor(c.ymd, c.d);
+    if (h && c.tv >= h.open && c.tv < h.close) return '';
+    if (h && c.tv < h.open) return 'today at ' + fmtHour(h.open);
+    var names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    for (var i = 1; i <= 14; i++) {
+      var dow = (c.d + i) % 7, hh = hoursFor(addDaysYMD(c.ymd, i), dow);
+      if (!hh) continue;
+      if (i === 1) return 'tomorrow' + (dow === 6 ? ' (Saturday)' : '') + ' at ' + fmtHour(hh.open);
+      return names[dow] + ' at ' + fmtHour(hh.open);
+    }
+    return 'during business hours';
   }
   // The exact sentence Kay uses for urgent requests - changes with business hours.
   function urgentCallLine() {
@@ -356,6 +400,15 @@
   }
   function getConfirmTiming() {
     var cc = chicagoClock(), d = cc.d, tv = cc.tv;
+    // Holiday dates (and the evening before a holiday closure) get their own wording.
+    var tomorrowHoliday = Object.prototype.hasOwnProperty.call(HOLIDAY_HOURS, addDaysYMD(cc.ymd, 1));
+    if (Object.prototype.hasOwnProperty.call(HOLIDAY_HOURS, cc.ymd)) {
+      var hh = HOLIDAY_HOURS[cc.ymd];
+      if (hh && tv < hh.open) return 'Our team starts at ' + fmtHour(hh.open) + '. Adolfo will confirm your booking by then this morning.';
+      if (hh && tv < hh.close) return 'Adolfo will confirm your booking within about an hour, before we close at ' + fmtHour(hh.close) + ' today for the holiday.';
+      return 'Our team is closed for the holiday. Adolfo will confirm your booking when we reopen ' + nextOpenText() + '.';
+    }
+    if (tomorrowHoliday && tv >= 17 && !hoursFor(addDaysYMD(cc.ymd, 1), (d + 1) % 7)) return 'Our team has closed for the day. Adolfo will confirm your booking when we reopen ' + nextOpenText() + '.';
     if (d === 0) return 'Our team is closed today. Adolfo will confirm your booking first thing Monday morning.';
     if (d === 6) { if (tv < 10) return 'Our team opens at 10am on Saturdays. Adolfo will confirm your booking by then.'; if (tv < 15) return 'Adolfo will confirm your booking within about an hour, before we close at 3pm today.'; return 'Our Saturday hours have ended. Adolfo will confirm your booking first thing Monday morning.'; }
     if (tv < 9) return 'Our team starts at 9am. Adolfo will confirm your booking by then this morning.';
@@ -414,7 +467,7 @@
     if (!b) return;
     var open = b.style.display !== 'none';
     b.style.display = open ? 'none' : 'block';
-    if (a) a.textContent = open ? '+' : '−';
+    if (a) a.textContent = open ? '+' : '\u2212';
   };
   // =========================
   // ADDRESS AUTOCOMPLETE
@@ -523,9 +576,9 @@
     function mkSp(t) { var s = document.createElement('span'); s.style.cssText = 'font-size:10.5px;color:#666'; s.textContent = t; return s; }
     var del = document.createElement('button'); del.type = 'button';
     del.style.cssText = 'background:none;border:none;color:#dc2626;cursor:pointer;font-size:16px;padding:0 3px;margin-left:2px';
-    del.textContent = '×'; del.onclick = function () { row.remove(); calcRugPrice(mid, prefix); };
+    del.textContent = '\u00d7'; del.onclick = function () { row.remove(); calcRugPrice(mid, prefix); };
     row.appendChild(mkIn('wft', '8')); row.appendChild(mkSp('ft'));
-    row.appendChild(mkIn('win', '0')); row.appendChild(mkSp('in ×'));
+    row.appendChild(mkIn('win', '0')); row.appendChild(mkSp('in \u00d7'));
     row.appendChild(mkIn('hft', '10')); row.appendChild(mkSp('ft'));
     row.appendChild(mkIn('hin', '0')); row.appendChild(mkSp('in'));
     row.appendChild(del); container.appendChild(row);
@@ -546,7 +599,7 @@
       if (!w || !h) return;
       rugCount++; totalSqft += w * h;
       if (Math.max(w, h) > 15 || Math.min(w, h) > 10) oversizeCount++;
-      rugDesc.push((parseInt(wft.value)||0) + 'ft × ' + (parseInt(hft.value)||0) + 'ft (billed as ' + w + 'x' + h + ')');
+      rugDesc.push((parseInt(wft.value)||0) + 'ft \u00d7 ' + (parseInt(hft.value)||0) + 'ft (billed as ' + w + 'x' + h + ')');
     });
     var pb = document.getElementById('kb-rugprice-' + mid);
     var db = document.getElementById('kb-rugdur-' + mid);
@@ -618,7 +671,7 @@
     // Capture the entered info into the transcript right away, so if the customer
     // abandons the flow before booking, Doug still sees their contact details as a
     // partial lead in the conversation-log email.
-    hist.push({ role: 'user', content: 'STEP 1 OF 3 - CUSTOMER INFO ENTERED:\nName: ' + fn + ' ' + ln + '\nPhone: ' + ph + '\nEmail: ' + em + '\nAddress: ' + ad + '\nOn-site: ' + (sp ? 'Customer will be present' : 'Contact — ' + cn + ' ' + cp) + (no ? '\nNotes: ' + no : '') });
+    hist.push({ role: 'user', content: 'STEP 1 OF 3 - CUSTOMER INFO ENTERED:\nName: ' + fn + ' ' + ln + '\nPhone: ' + ph + '\nEmail: ' + em + '\nAddress: ' + ad + '\nOn-site: ' + (sp ? 'Customer will be present' : 'Contact \u2014 ' + cn + ' ' + cp) + (no ? '\nNotes: ' + no : '') });
     document.getElementById('kb-info-' + mid).style.display = 'none';
     flowMsg(nextType === 'RUG' ? 'Great! Now tell us about your rugs.\n[SHOW_RUG_SCOPE]' : 'Great! Now pick what needs cleaning.\n[SHOW_SCOPE]');
     setTimeout(function () { scrollNice(document.getElementById('kb-scope-' + (cnt - 1)) || document.getElementById('kb-rugscope-' + (cnt - 1))); }, 150);
@@ -674,7 +727,7 @@
     var card = document.getElementById('kb-est-' + mid);
     if (card) {
       card.className = 'kb-success';
-      card.innerHTML = '<h3>Request Sent! ✓</h3><p><strong>Thank you, ' + fn + '!</strong></p><p>We have sent your info to our team and someone will contact you soon.</p><p>Need anything sooner? Call <strong>(847) 251-1200</strong>.</p>';
+      card.innerHTML = '<h3>Request Sent! \u2713</h3><p><strong>Thank you, ' + fn + '!</strong></p><p>We have sent your info to our team and someone will contact you soon.</p><p>Need anything sooner? Call <strong>(847) 251-1200</strong>.</p>';
       scrollNice(card);
     }
     flow.active = false;
@@ -689,11 +742,11 @@
       '<div id="kb-scs1-' + mid + '">' +
         '<h3>Tell us about your job</h3>' +
         '<div class="kb-note">Pick the rooms and items you need cleaned.</div>' +
-        '<div class="kb-section"><div class="kb-section-hdr" onclick="kbToggleSection(\'kb-sccarpet-' + mid + '\',\'kb-scarrow-' + mid + '\')">Carpet Cleaning <span id="kb-scarrow-' + mid + '">−</span></div>' +
+        '<div class="kb-section"><div class="kb-section-hdr" onclick="kbToggleSection(\'kb-sccarpet-' + mid + '\',\'kb-scarrow-' + mid + '\')">Carpet Cleaning <span id="kb-scarrow-' + mid + '">\u2212</span></div>' +
         '<div id="kb-sccarpet-' + mid + '" class="kb-section-body"><div id="kb-sctblc-' + mid + '"></div>' +
         '<div class="kb-addons"><label class="kb-check"><input type="checkbox" id="c-protect-' + mid + '"/> Fiber Protectant <span class="kb-extra-tag">extra</span></label><label class="kb-check"><input type="checkbox" id="c-enzyme-' + mid + '"/> Enzyme Treatment <span class="kb-extra-tag">extra</span></label></div>' +
         '</div></div>' +
-        '<div class="kb-section"><div class="kb-section-hdr" onclick="kbToggleSection(\'kb-scuphol-' + mid + '\',\'kb-suarrow-' + mid + '\')">Upholstery Cleaning <span id="kb-suarrow-' + mid + '">−</span></div>' +
+        '<div class="kb-section"><div class="kb-section-hdr" onclick="kbToggleSection(\'kb-scuphol-' + mid + '\',\'kb-suarrow-' + mid + '\')">Upholstery Cleaning <span id="kb-suarrow-' + mid + '">\u2212</span></div>' +
         '<div id="kb-scuphol-' + mid + '" class="kb-section-body"><div class="kb-uphol-note">' + (SALE_ON ? '<strong style="font-style:normal">20% off cleaning sale prices shown, through February 28.</strong> ' : '') + 'Prices shown are rough estimates. Final quote determined when our crew measures on-site.</div><div id="kb-sctblu-' + mid + '"></div>' +
         '<div class="kb-addons"><label class="kb-check"><input type="checkbox" id="u-protect-' + mid + '"/> Fiber Protectant <span class="kb-extra-tag">extra</span></label><label class="kb-check"><input type="checkbox" id="u-enzyme-' + mid + '"/> Deodorize/Enzyme <span class="kb-extra-tag">extra</span></label><label class="kb-check"><input type="checkbox" id="u-antibac-' + mid + '"/> Antibacterial <span class="kb-extra-tag">extra</span></label></div>' +
         '</div></div>' +
@@ -751,7 +804,7 @@
             '<input class="kb-input" style="width:48px;text-align:center;padding:6px 3px" placeholder="8" id="' + PFX + 'wft1-' + mid + '" data-mid="' + mid + '" data-prefix="' + PFX + '" type="number" min="0" oninput="kbCalcRug(this.dataset.mid,this.dataset.prefix)"/>' +
             '<span style="font-size:10.5px;color:#666">ft</span>' +
             '<input class="kb-input" style="width:44px;text-align:center;padding:6px 3px" placeholder="0" id="' + PFX + 'win1-' + mid + '" data-mid="' + mid + '" data-prefix="' + PFX + '" type="number" min="0" max="11" oninput="kbCalcRug(this.dataset.mid,this.dataset.prefix)"/>' +
-            '<span style="font-size:10.5px;color:#666">in ×</span>' +
+            '<span style="font-size:10.5px;color:#666">in \u00d7</span>' +
             '<input class="kb-input" style="width:48px;text-align:center;padding:6px 3px" placeholder="10" id="' + PFX + 'hft1-' + mid + '" data-mid="' + mid + '" data-prefix="' + PFX + '" type="number" min="0" oninput="kbCalcRug(this.dataset.mid,this.dataset.prefix)"/>' +
             '<span style="font-size:10.5px;color:#666">ft</span>' +
             '<input class="kb-input" style="width:44px;text-align:center;padding:6px 3px" placeholder="0" id="' + PFX + 'hin1-' + mid + '" data-mid="' + mid + '" data-prefix="' + PFX + '" type="number" min="0" max="11" oninput="kbCalcRug(this.dataset.mid,this.dataset.prefix)"/>' +
@@ -863,18 +916,18 @@
   // =========================
   function infoLine(mid) {
     if (!flow.customerInfo) return '';
-    var ci = flow.customerInfo, disp = ci.fname + ' ' + ci.lname + ' — ' + ci.addr;
-    if (disp.length > 62) disp = ci.fname + ' ' + ci.lname + ' — ' + ci.addr.substring(0, 45) + '...';
-    return '<div class="kb-flow-row"><div><span class="kb-flow-check">✓</span>' + disp + '</div><button class="kb-flow-edit" onclick="kbEditInfo(\'' + mid + '\')">edit</button></div>';
+    var ci = flow.customerInfo, disp = ci.fname + ' ' + ci.lname + ' \u2014 ' + ci.addr;
+    if (disp.length > 62) disp = ci.fname + ' ' + ci.lname + ' \u2014 ' + ci.addr.substring(0, 45) + '...';
+    return '<div class="kb-flow-row"><div><span class="kb-flow-check">\u2713</span>' + disp + '</div><button class="kb-flow-edit" onclick="kbEditInfo(\'' + mid + '\')">edit</button></div>';
   }
   function scopeLine(mid) {
     if (!flow.scope) return '';
     var sc = flow.scope, txt = '';
-    if (sc.isRug) { txt = sc.rugCount + (sc.rugCount === 1 ? ' rug' : ' rugs') + ' (' + sc.rugSqft + ' sq ft) — <strong>$' + sc.rugTotal.toFixed(2) + '</strong>'; }
-    else { var lines = sc.carpetLines.concat(sc.upholLines); var sum = lines.join(', '); if (sum.length > 55) sum = lines.length + ' items'; txt = '<strong>' + fmtRange(sc.durationLow, sc.durationHigh) + '</strong> — ' + sum; }
-    return '<div class="kb-flow-row"><div><span class="kb-flow-check">✓</span>' + txt + '</div><button class="kb-flow-edit" onclick="kbEditScope(\'' + mid + '\')">edit</button></div>';
+    if (sc.isRug) { txt = sc.rugCount + (sc.rugCount === 1 ? ' rug' : ' rugs') + ' (' + sc.rugSqft + ' sq ft) \u2014 <strong>$' + sc.rugTotal.toFixed(2) + '</strong>'; }
+    else { var lines = sc.carpetLines.concat(sc.upholLines); var sum = lines.join(', '); if (sum.length > 55) sum = lines.length + ' items'; txt = '<strong>' + fmtRange(sc.durationLow, sc.durationHigh) + '</strong> \u2014 ' + sum; }
+    return '<div class="kb-flow-row"><div><span class="kb-flow-check">\u2713</span>' + txt + '</div><button class="kb-flow-edit" onclick="kbEditScope(\'' + mid + '\')">edit</button></div>';
   }
-  function timeLine() { return '<div class="kb-flow-row"><div><span class="kb-flow-check">✓</span>' + (flow.timeChoice || '') + '</div></div>'; }
+  function timeLine() { return '<div class="kb-flow-row"><div><span class="kb-flow-check">\u2713</span>' + (flow.timeChoice || '') + '</div></div>'; }
   function advStage2(pfx, mid) {
     var card = document.getElementById('kb-' + pfx + '-' + mid); if (!card) return;
     // Stage 1 / top / Stage 2 IDs differ between the two flows. Resolve them here.
@@ -956,7 +1009,7 @@
     html += '<div class="kb-review-line"><span class="kb-review-label">Phone</span><span>' + (ci.phone || '') + '</span></div>';
     html += '<div class="kb-review-line"><span class="kb-review-label">Email</span><span>' + (ci.email || '') + '</span></div>';
     html += '<div class="kb-review-line"><span class="kb-review-label">Address</span><span>' + (ci.addr || '') + '</span></div>';
-    html += '<div class="kb-review-line"><span class="kb-review-label">On-site</span><span>' + (ci.selfP ? 'Customer present' : (ci.cname || '') + ' — ' + (ci.cphone || '')) + '</span></div>';
+    html += '<div class="kb-review-line"><span class="kb-review-label">On-site</span><span>' + (ci.selfP ? 'Customer present' : (ci.cname || '') + ' \u2014 ' + (ci.cphone || '')) + '</span></div>';
     if (ci.notes) html += '<div class="kb-review-line"><span class="kb-review-label">Notes</span><span>' + ci.notes.replace(/</g, '&lt;') + '</span></div>';
     html += '</div>';
     if (!sc.isRug) { var subj = []; if (sc.carpetLines && sc.carpetLines.length) subj.push('carpet'); if (sc.upholLines && sc.upholLines.length) subj.push('upholstery'); html += '<div class="kb-pricing-note"><strong>Reminder:</strong> Final quote given on-site once our crew measures. Times may vary based on furniture and condition of your ' + subj.join(' and ') + '.</div>'; }
@@ -987,7 +1040,7 @@
     var card = document.getElementById('kb-scope-' + mid) || document.getElementById('kb-rugscope-' + mid);
     if (card) {
       card.className = 'kb-success';
-      card.innerHTML = '<h3>Booking Request Sent! ✓</h3><p><strong>Thank you, ' + ci.fname + '!</strong></p><p>Your booking request for <strong>' + lbl + '</strong> has been sent.</p><p style="margin-top:8px;background:#dcfce7;border-radius:6px;padding:8px"><strong>' + timing + '</strong></p><p>Confirmation will go to <strong>' + ci.email + '</strong>. Questions? Call <strong>(847) 251-1200</strong>.</p>' + (isChicago ? '<p style="margin-top:7px;background:#fef9c3;border-radius:6px;padding:8px">Chicago bookings are handled personally by our cleaning manager.</p>' : '') + ((sc.isRug && flow.rugManual) ? '<p style="margin-top:7px;background:#fef9c3;border-radius:6px;padding:8px">Since your area is off our standard route, Adolfo will call you to confirm your pickup window.</p>' : '');
+      card.innerHTML = '<h3>Booking Request Sent! \u2713</h3><p><strong>Thank you, ' + ci.fname + '!</strong></p><p>Your booking request for <strong>' + lbl + '</strong> has been sent.</p><p style="margin-top:8px;background:#dcfce7;border-radius:6px;padding:8px"><strong>' + timing + '</strong></p><p>Confirmation will go to <strong>' + ci.email + '</strong>. Questions? Call <strong>(847) 251-1200</strong>.</p>' + (isChicago ? '<p style="margin-top:7px;background:#fef9c3;border-radius:6px;padding:8px">Chicago bookings are handled personally by our cleaning manager.</p>' : '') + ((sc.isRug && flow.rugManual) ? '<p style="margin-top:7px;background:#fef9c3;border-radius:6px;padding:8px">Since your area is off our standard route, Adolfo will call you to confirm your pickup window.</p>' : '');
       scrollNice(card);
     }
     if (ci.cardId) { var ic = document.getElementById('kb-info-' + ci.cardId); if (ic) ic.remove(); }
@@ -1085,7 +1138,7 @@
       { t: 'Carpet & Rugs', b: [{ l: 'Custom Carpet', m: 'Tell me about custom carpet' }, { l: 'In-stock Carpets', m: 'Tell me about your in-stock carpets' }, { l: 'Custom Area Rugs', m: 'Tell me about custom area rugs' }, { l: 'Quick Ship Area Rugs', m: 'Tell me about quick ship area rugs' }, { l: 'Custom Stair Runners', m: 'Tell me about custom stair runners' }, { l: 'Rug Repair & Restoration', m: 'Tell me about rug repair and restoration' }, { l: 'Commercial Carpet Cleaning', m: 'Tell me about commercial carpet cleaning' }] },
       { t: 'Hard Surface Flooring', b: [{ l: 'Wood Flooring', m: 'Tell me about wood flooring' }, { l: 'Hardwood Floor Refinishing', m: 'Tell me about hardwood floor refinishing' }, { l: 'Vinyl Flooring', m: 'Tell me about vinyl flooring' }, { l: 'Tile & Backsplash', m: 'Tell me about tile and backsplash' }] },
       { t: 'Kitchen & Bath', b: [{ l: 'Kitchen Remodeling', m: 'Tell me about kitchen remodeling' }, { l: 'Bathroom Remodeling', m: 'Tell me about bathroom remodeling' }, { l: 'Wood Cabinets', m: 'Tell me about wood cabinets' }, { l: 'Countertops', m: 'Tell me about countertops' }] },
-      { t: 'Questions', b: [{ l: 'Rug Cleaning Prices', m: 'I would like to know about rug cleaning prices' }, { l: 'My Dog Had an Accident on My Rug', m: 'My dog had an accident on my rug' }, { l: "I Spilled Red Wine — What Do I Do?", m: 'I spilled red wine - what do I do?' }, { l: 'How Much Is a Rug Pad?', m: 'How much is a rug pad?' }, { l: 'Ask Another Question', m: 'I have a question' }] }
+      { t: 'Questions', b: [{ l: 'Rug Cleaning Prices', m: 'I would like to know about rug cleaning prices' }, { l: 'My Dog Had an Accident on My Rug', m: 'My dog had an accident on my rug' }, { l: "I Spilled Red Wine \u2014 What Do I Do?", m: 'I spilled red wine - what do I do?' }, { l: 'How Much Is a Rug Pad?', m: 'How much is a rug pad?' }, { l: 'Ask Another Question', m: 'I have a question' }] }
     ];
     sections.forEach(function (group) {
       var titleEl = document.createElement('div'); titleEl.className = 'kb-menu-title'; titleEl.textContent = group.t; container.appendChild(titleEl);
@@ -1137,16 +1190,16 @@
   // Accepts formats like: 8x10, 8' x 10', 8'7" x 10'2", 6'4" by 9'6", 5 ft 10 in x 9 ft, etc.
   function parsePadDimensions(text) {
     // Normalize quotes and the word "by"
-    var s = text.toLowerCase().replace(/[‘’“”]/g, "'").replace(/\bby\b/g, 'x').replace(/×/g, 'x');
+    var s = text.toLowerCase().replace(/[\u2018\u2019\u201C\u201D]/g, "'").replace(/\bby\b/g, 'x').replace(/\u00d7/g, 'x');
     // Patterns to try (in order from most specific to least)
     // Format: 8'7" x 10'2" or 8'7 x 10'2
-    var m = s.match(/(\d{1,2})\s*['′]\s*(\d{1,2})\s*(?:["″]|in|inches?)?\s*x\s*(\d{1,2})\s*['′]\s*(\d{1,2})\s*(?:["″]|in|inches?)?/);
+    var m = s.match(/(\d{1,2})\s*['\u2032]\s*(\d{1,2})\s*(?:["\u2033]|in|inches?)?\s*x\s*(\d{1,2})\s*['\u2032]\s*(\d{1,2})\s*(?:["\u2033]|in|inches?)?/);
     if (m) return { a: { ft: m[1], in: m[2] }, b: { ft: m[3], in: m[4] } };
     // Format: 8' x 10'7"
-    m = s.match(/(\d{1,2})\s*['′]\s*x\s*(\d{1,2})\s*['′]\s*(\d{1,2})\s*(?:["″]|in|inches?)?/);
+    m = s.match(/(\d{1,2})\s*['\u2032]\s*x\s*(\d{1,2})\s*['\u2032]\s*(\d{1,2})\s*(?:["\u2033]|in|inches?)?/);
     if (m) return { a: { ft: m[1], in: 0 }, b: { ft: m[2], in: m[3] } };
     // Format: 8'7" x 10' (or 8'7 x 10')
-    m = s.match(/(\d{1,2})\s*['′]\s*(\d{1,2})\s*(?:["″]|in|inches?)?\s*x\s*(\d{1,2})\s*['′]?/);
+    m = s.match(/(\d{1,2})\s*['\u2032]\s*(\d{1,2})\s*(?:["\u2033]|in|inches?)?\s*x\s*(\d{1,2})\s*['\u2032]?/);
     if (m) return { a: { ft: m[1], in: m[2] }, b: { ft: m[3], in: 0 } };
     // Format: 8 ft 7 in x 10 ft 2 in
     m = s.match(/(\d{1,2})\s*(?:ft|feet|foot|')\s*(\d{1,2})\s*(?:in|inch|inches|")\s*x\s*(\d{1,2})\s*(?:ft|feet|foot|')\s*(\d{1,2})\s*(?:in|inch|inches|")/);
@@ -1283,7 +1336,7 @@
         }
       }
     }
-    if (!isCleaningQuestion && (isPadPriceQuestion(text) || (inPadContext && /\d+\s*['′]?\s*(?:\d+\s*(?:["″]|in|inches?)?\s*)?(?:x|×|by)\s*\d/i.test(text)))) {
+    if (!isCleaningQuestion && (isPadPriceQuestion(text) || (inPadContext && /\d+\s*['\u2032]?\s*(?:\d+\s*(?:["\u2033]|in|inches?)?\s*)?(?:x|\u00d7|by)\s*\d/i.test(text)))) {
       var dims = parsePadDimensions(text);
       if (dims) {
         var answer = buildPadPriceAnswer(dims);
