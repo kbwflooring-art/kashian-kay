@@ -26,6 +26,18 @@ function getLatestStartHour(durationHours){
 }
 // Saturday: closed for cleaning crews (reserved for showroom only)
 
+// === HOLIDAYS: NO ONLINE BOOKING ON THESE DATES (YYYY-MM-DD, Chicago time) ===
+// Closed days and half days. These dates are skipped for carpet, upholstery AND
+// rug pickup times, and left out of the availability summary Kay reads.
+// Add next year's holidays here the same way.
+var NO_BOOKING_DATES = [
+  '2026-12-24', // Christmas Eve - half day
+  '2026-12-25', // Christmas - closed
+  '2026-12-31', // New Year's Eve - half day
+  '2027-01-01'  // New Year's Day - closed
+];
+function chicagoYMD(date){return date.toLocaleDateString('en-CA',{timeZone:'America/Chicago'});}
+
 function b64url(str){return Buffer.from(str).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');}
 
 async function getToken(creds){
@@ -64,7 +76,8 @@ function weekdays(n){
     var d=new Date(Date.UTC(year,month,day+i,17,0,0));
     var dow=d.getDay();
     // Skip Sunday (0) and Saturday (6) — Saturdays reserved for showroom only
-    if(dow!==0&&dow!==6)days.push(d);
+    // Also skip holidays / half days listed in NO_BOOKING_DATES
+    if(dow!==0&&dow!==6&&NO_BOOKING_DATES.indexOf(chicagoYMD(d))===-1)days.push(d);
   }
   return days;
 }
