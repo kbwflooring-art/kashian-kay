@@ -61,7 +61,7 @@
       SP += "\n\nHOLIDAY HOURS - CHRISTMAS 2026 - THESE OVERRIDE THE REGULAR HOURS ABOVE FOR THESE DATES:\nWILMETTE: Thursday December 24: 8:30am to 12:00pm. Friday December 25 (Christmas): CLOSED. Saturday December 26: CLOSED. Sunday December 27: CLOSED. Monday December 28: normal hours, 8:30am to 5:00pm.\nLAKE FOREST: Thursday December 24: CLOSED. Friday December 25 (Christmas): CLOSED. Saturday December 26: CLOSED. Sunday December 27: CLOSED. Monday December 28: normal hours, 9:00am to 5:00pm.\nIf a customer asks about hours, drop-off, or visiting a showroom on any of these dates, give these holiday hours. Do not offer or suggest any appointment, pickup, or drop-off on a date when that location is closed.";
     }
     if (ymd <= '2027-01-03') {
-      SP += "\n\nHOLIDAY HOURS - NEW YEAR'S - THESE OVERRIDE THE REGULAR HOURS ABOVE FOR THESE DATES:\nWILMETTE: Thursday December 31: 8:30am to 12:00pm. Friday January 1 (New Year's Day): CLOSED. Saturday January 2: CLOSED. Sunday January 3: CLOSED. Monday January 4: normal hours, 8:30am to 5:00pm.\nLAKE FOREST: Thursday December 31: 8:30am to 12:00pm. Friday January 1 (New Year's Day): CLOSED. Saturday January 2: CLOSED. Sunday January 3: CLOSED. Monday January 4: normal hours, 9:00am to 5:00pm.\nIf a customer asks about hours, drop-off, or visiting a showroom on any of these dates, give these holiday hours. Do not offer or suggest any appointment, pickup, or drop-off on a date when that location is closed.";
+      SP += "\n\nHOLIDAY HOURS - NEW YEAR'S - THESE OVERRIDE THE REGULAR HOURS ABOVE FOR THESE DATES:\nWILMETTE: Thursday December 31: 8:30am to 12:00pm. Friday January 1 (New Year's Day): CLOSED. Saturday January 2: CLOSED. Sunday January 3: CLOSED. Monday January 4: normal hours, 8:30am to 5:00pm.\nLAKE FOREST: Thursday December 31: 8:30am to 12:00pm. Friday January 1 (New Year's Day): CLOSED. Saturday January 2: CLOSED. Sunday January 3: CLOSED. Monday January 4: normal hours, 9:00am to 5:00pm.\nThere is NO rug pickup or delivery on Thursday December 31. Never offer December 31 for a rug pickup or delivery.\nIf a customer asks about hours, drop-off, or visiting a showroom on any of these dates, give these holiday hours. Do not offer or suggest any appointment, pickup, or drop-off on a date when that location is closed.";
     }
   })();
   var hist = [], cnt = 1, availCache = null;
@@ -852,7 +852,10 @@
     }
     return null;
   }
+  // Tue/Thu dates with NO rug pickup or delivery (half days, holidays). Format YYYY-MM-DD.
+  var RUG_NO_PICKUP = ['2026-12-31'];
   // Next N upcoming Tuesdays/Thursdays (never today), formatted like "Tuesday, March 5".
+  // Skips RUG_NO_PICKUP dates and any date the office is closed for a holiday.
   function nextRugDates(n) {
     var out = [];
     var cs = new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -860,7 +863,9 @@
     for (var i = 1; out.length < n && i < 30; i++) {
       var d = new Date(yr, mo, da + i);
       var dow = d.getDay();
-      if (dow === 2 || dow === 4) out.push(d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }));
+      var dy = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      var holidayClosed = Object.prototype.hasOwnProperty.call(HOLIDAY_HOURS, dy) && !HOLIDAY_HOURS[dy];
+      if ((dow === 2 || dow === 4) && RUG_NO_PICKUP.indexOf(dy) === -1 && !holidayClosed) out.push(d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }));
     }
     return out;
   }
